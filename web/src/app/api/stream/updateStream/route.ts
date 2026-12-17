@@ -4,6 +4,8 @@ import dbConnect from "@/utils/db";
 import { StreamModel } from "@/models/stream.model";
 import { OrganizationModel } from "@/models/organization.model";
 import UserModel from "@/models/auth.model";
+import { requireAuth } from "@/lib/auth";
+import { userHasOrgAccess } from "@/lib/server-auth";
 
 export interface UpdateStreamRequestBody {
   streamId?: string;
@@ -30,6 +32,9 @@ function extractId(val: unknown): string {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const body: UpdateStreamRequestBody = await req.json();
@@ -63,6 +68,22 @@ export async function POST(req: Request) {
         },
         { status: 404 }
       );
+    }
+
+    const streamOrgId = existingStream.organisationId
+      ? String(existingStream.organisationId)
+      : "";
+    if (streamOrgId) {
+      const hasAccess = await userHasOrgAccess(auth.user.id, streamOrgId);
+      if (!hasAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this stream.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const setFields: Record<string, unknown> = {};

@@ -1,53 +1,28 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { OrganizationModel } from "@/models/organization.model";
 import UserModel from "@/models/auth.model";
-import { verifyToken } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const body = await req.json();
 
-    // 1. Resolve ownerId from auth token cookie or request body
-    let ownerId = body.ownerId;
-    let ownerEmail = "";
+    // 1. Resolve ownerId strictly from verified auth token
+    let ownerId = auth.user.id;
+    const ownerEmail = auth.user.email.toLowerCase().trim();
 
-    try {
-      const cookieStore = await cookies();
-      const token = cookieStore.get("token")?.value;
-      if (token) {
-        const { payload } = await verifyToken(token);
-        if (
-          payload?.id &&
-          typeof payload.id === "string" &&
-          payload.id !== "[object Object]"
-        ) {
-          ownerId = payload.id;
-        }
-        if (payload?.email && typeof payload.email === "string") {
-          ownerEmail = payload.email.toLowerCase().trim();
-        }
-      }
-    } catch {
-      // Token verification failed or not provided; fallback to body.ownerId
-    }
-
-    // If ownerId is invalid or [object Object], resolve from email or body.ownerId
     if ((!ownerId || !mongoose.Types.ObjectId.isValid(ownerId)) && ownerEmail) {
       const userByEmail = await UserModel.findOne({ email: ownerEmail });
       if (userByEmail) {
         ownerId = userByEmail._id.toString();
       }
-    } else if (
-      (!ownerId || !mongoose.Types.ObjectId.isValid(ownerId)) &&
-      body.ownerId &&
-      mongoose.Types.ObjectId.isValid(body.ownerId)
-    ) {
-      ownerId = String(body.ownerId);
     }
 
     if (!ownerId || ownerId === "[object Object]") {
@@ -156,7 +131,7 @@ export async function POST(req: Request) {
 
       const userFilter = mongoose.Types.ObjectId.isValid(ownerId)
         ? { _id: new mongoose.Types.ObjectId(ownerId) }
-        : { $or: [{ _id: ownerId }, { email: String(ownerId).toLowerCase().trim() }] };
+        : { email: (ownerEmail || String(ownerId)).toLowerCase().trim() };
 
       // 1. Update using Mongoose Model
       updatedUser = await UserModel.findOneAndUpdate(

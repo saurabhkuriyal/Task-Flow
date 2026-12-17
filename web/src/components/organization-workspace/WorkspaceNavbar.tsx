@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCheck, Building2, LogOut, User as UserIcon, Menu } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+import { authService } from "@/services/auth.service";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -20,14 +21,12 @@ export function WorkspaceNavbar({
   const router = useRouter();
   const { userName, clearUser } = useUser();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Clear httpOnly session cookie on server
+    await authService.signout().catch(() => {});
+
     // Clear user state from context & localStorage
     clearUser();
-
-    // Expire auth cookie
-    if (typeof document !== "undefined") {
-      document.cookie = "token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:01 GMT";
-    }
 
     // Redirect to signin
     router.push("/auth/signin");

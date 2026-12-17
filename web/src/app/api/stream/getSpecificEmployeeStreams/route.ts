@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { StreamModel } from "@/models/stream.model";
 import UserModel from "@/models/auth.model";
+import { requireAuth } from "@/lib/auth";
+import { getUserOrganizationIds, userHasOrgAccess } from "@/lib/server-auth";
 
 function extractId(val: unknown): string {
   if (!val) return "";
@@ -14,6 +16,9 @@ function extractId(val: unknown): string {
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -54,11 +59,29 @@ export async function GET(req: Request) {
     };
 
     if (orgId && orgId !== "undefined" && orgId !== "null") {
+      const hasAccess = await userHasOrgAccess(auth.user.id, orgId);
+      if (!hasAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this organization.",
+            streams: [],
+          },
+          { status: 403 }
+        );
+      }
+
       if (mongoose.Types.ObjectId.isValid(orgId)) {
         filter.organisationId = new mongoose.Types.ObjectId(orgId);
       } else {
         filter.organisationId = orgId;
       }
+    } else {
+      const callerOrgIds = await getUserOrganizationIds(auth.user.id);
+      const validObjIds = callerOrgIds
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+      filter.organisationId = { $in: [...callerOrgIds, ...validObjIds] };
     }
 
     const rawStreams = await StreamModel.find(filter)

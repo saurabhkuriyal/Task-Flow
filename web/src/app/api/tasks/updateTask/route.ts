@@ -3,13 +3,18 @@ import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { TaskModel } from "@/models/tasks.model";
 import { autoCreateRecurringTask } from "@/utils/recurringTask";
+import { requireTaskAccess } from "@/lib/server-auth";
 
 export async function PATCH(req: Request) {
   try {
-    await dbConnect();
     const body = await req.json();
     const { taskId, id, ...updates } = body;
     const targetTaskId = taskId || id;
+
+    const access = await requireTaskAccess(req, String(targetTaskId || ""));
+    if (access.errorResponse) return access.errorResponse;
+
+    await dbConnect();
 
     if (!targetTaskId || !mongoose.Types.ObjectId.isValid(targetTaskId)) {
       return NextResponse.json(

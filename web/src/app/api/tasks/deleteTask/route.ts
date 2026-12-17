@@ -2,11 +2,10 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { TaskModel } from "@/models/tasks.model";
+import { requireTaskAccess } from "@/lib/server-auth";
 
 export async function DELETE(req: Request) {
   try {
-    await dbConnect();
-
     let taskId: string | null = null;
     try {
       const body = await req.json();
@@ -19,6 +18,11 @@ export async function DELETE(req: Request) {
       const { searchParams } = new URL(req.url);
       taskId = searchParams.get("taskId") || searchParams.get("id");
     }
+
+    const access = await requireTaskAccess(req, String(taskId || ""));
+    if (access.errorResponse) return access.errorResponse;
+
+    await dbConnect();
 
     if (!taskId || !mongoose.Types.ObjectId.isValid(taskId)) {
       return NextResponse.json(

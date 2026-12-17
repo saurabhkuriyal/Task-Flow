@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import { AxiosError } from "axios";
+import { apiClient } from "@/lib/api-client";
 import { API_ENDPOINTS } from "@/constants/api";
 import type {
   CreateOrganizationPayload,
@@ -88,7 +89,7 @@ class OrganizationService {
     payload: CreateOrganizationPayload
   ): Promise<CreateOrganizationResponse> {
     try {
-      const response = await axios.post<CreateOrganizationResponse>(
+      const response = await apiClient.post<CreateOrganizationResponse>(
         API_ENDPOINTS.ORGANIZATIONS.CREATE,
         payload,
         {
@@ -121,7 +122,7 @@ class OrganizationService {
         return [];
       }
 
-      const response = await axios.get<{
+      const response = await apiClient.get<{
         success: boolean;
         organizations: OrganizationDocumentData[];
       } | OrganizationDocumentData[]>(
@@ -155,7 +156,7 @@ class OrganizationService {
         return null;
       }
 
-      const response = await axios.get<GetOrganizationByIdResponse>(
+      const response = await apiClient.get<GetOrganizationByIdResponse>(
         `${API_ENDPOINTS.ORGANIZATIONS.BASE}/${encodeURIComponent(orgId)}`,
         {
           withCredentials: true,
@@ -185,7 +186,7 @@ class OrganizationService {
     orgId: string
   ): Promise<OrganizationAnalyticsResponse> {
     try {
-      const response = await axios.get<OrganizationAnalyticsResponse>(
+      const response = await apiClient.get<OrganizationAnalyticsResponse>(
         `${API_ENDPOINTS.ORGANIZATIONS.BASE}/${encodeURIComponent(orgId)}/analytics`,
         {
           withCredentials: true,

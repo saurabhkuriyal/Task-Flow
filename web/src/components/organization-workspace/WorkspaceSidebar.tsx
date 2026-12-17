@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+import { authService } from "@/services/auth.service";
 import { cn } from "@/lib/utils";
 
 export type SidebarNavId =
@@ -77,13 +78,10 @@ export function WorkspaceSidebar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isMobileOpen, onCloseMobile]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     onCloseMobile?.();
+    await authService.signout().catch(() => {});
     clearUser();
-    if (typeof document !== "undefined") {
-      document.cookie =
-        "token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:01 GMT";
-    }
     router.push("/auth/signin");
   };
 

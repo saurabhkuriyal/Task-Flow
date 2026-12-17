@@ -3,9 +3,14 @@ import mongoose from "mongoose";
 import connectDB from "@/utils/db";
 import UserModel from "@/models/auth.model";
 import { OrganizationModel } from "@/models/organization.model";
+import { requireAuth } from "@/lib/auth";
+import { getUserOrganizationIds, userHasOrgAccess } from "@/lib/server-auth";
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await connectDB();
 
     const { searchParams } = new URL(req.url);
@@ -18,6 +23,23 @@ export async function GET(req: Request) {
 
     // 1. Fetch single user by userId
     if (userId) {
+      if (userId !== auth.user.id) {
+        const [callerOrgs, targetOrgs] = await Promise.all([
+          getUserOrganizationIds(auth.user.id),
+          getUserOrganizationIds(userId),
+        ]);
+        const targetSet = new Set(targetOrgs);
+        const sharesOrg = callerOrgs.some((id) => targetSet.has(id));
+        if (!sharesOrg) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Forbidden: You do not have access to this user.",
+            },
+            { status: 403 }
+          );
+        }
+      }
       const user = mongoose.Types.ObjectId.isValid(userId)
         ? await UserModel.findById(userId).select("-password").lean()
         : await UserModel.findOne({ _id: userId }).select("-password").lean();
@@ -56,6 +78,16 @@ export async function GET(req: Request) {
 
     // 2. Fetch users by Organization ID / Name
     if (orgId) {
+      const hasAccess = await userHasOrgAccess(auth.user.id, orgId);
+      if (!hasAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this organization.",
+          },
+          { status: 403 }
+        );
+      }
       const memberIds = new Set<string>();
       const orgObjectId = mongoose.Types.ObjectId.isValid(orgId)
         ? new mongoose.Types.ObjectId(orgId)
@@ -134,8 +166,28 @@ export async function GET(req: Request) {
       );
     }
 
-    // 3. Fallback: return recent users
-    const users = await UserModel.find()
+    // 3. Fallback: return recent users scoped to caller's organizations
+    const callerOrgIds = await getUserOrganizationIds(auth.user.id);
+    const fallbackConditions: Record<string, unknown>[] = [
+      { "organisations.organisationId": { $in: callerOrgIds } },
+      { "createdOrganisations.createdOrganisationId": { $in: callerOrgIds } },
+    ];
+    if (mongoose.Types.ObjectId.isValid(auth.user.id)) {
+      fallbackConditions.push({ _id: new mongoose.Types.ObjectId(auth.user.id) });
+    } else {
+      fallbackConditions.push({ _id: auth.user.id });
+    }
+    const validCallerOrgObjIds = callerOrgIds
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+    if (validCallerOrgObjIds.length > 0) {
+      fallbackConditions.push(
+        { "organisations.organisationId": { $in: validCallerOrgObjIds } },
+        { "createdOrganisations.createdOrganisationId": { $in: validCallerOrgObjIds } }
+      );
+    }
+
+    const users = await UserModel.find({ $or: fallbackConditions })
       .select("-password")
       .sort({ createdAt: -1 })
       .limit(50)

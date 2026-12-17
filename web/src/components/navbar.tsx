@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { 
   Menu, 
   X, 
@@ -19,6 +19,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useUser } from "@/context/UserContext";
+import { authService } from "@/services/auth.service";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
@@ -49,6 +50,14 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await authService.signout().catch(() => {});
+    clearUser();
+    setMobileMenuOpen(false);
+    router.push("/auth/signin");
+  };
 
   // Scroll detection to create the signature Cal.com floating glass aesthetic
   React.useEffect(() => {
@@ -184,7 +193,7 @@ export function Navbar() {
               </Link>
               <button
                 type="button"
-                onClick={clearUser}
+                onClick={handleLogout}
                 className={cn(
                   buttonVariants({ variant: "ghost", size: "sm" }),
                   "text-xs text-muted-foreground hover:text-foreground cursor-pointer"
@@ -313,10 +322,7 @@ export function Navbar() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => {
-                    clearUser();
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={handleLogout}
                   className={cn(
                     buttonVariants({ variant: "outline", size: "lg" }),
                     "w-full justify-center text-sm font-medium cursor-pointer"

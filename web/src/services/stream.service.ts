@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import { AxiosError } from "axios";
+import { apiClient } from "@/lib/api-client";
 
 export interface CreateStreamPayload {
   name: string;
@@ -125,7 +126,7 @@ class StreamService {
 
       const endpoint = "/api/stream/createStream";
 
-      const response = await axios.post<StreamResponse>(
+      const response = await apiClient.post<StreamResponse>(
         endpoint,
         payload,
         {
@@ -181,7 +182,7 @@ class StreamService {
     type?: "department" | "project" | "empTracker"
   ): Promise<GetStreamsResponse> {
     try {
-      const response = await axios.get<GetStreamsResponse>(
+      const response = await apiClient.get<GetStreamsResponse>(
         "/api/stream/getStream",
         {
           params: { orgId: organisationId, type },
@@ -204,7 +205,7 @@ class StreamService {
    */
   async getStreamById(id: string): Promise<GetStreamsResponse> {
     try {
-      const response = await axios.get<GetStreamsResponse>(
+      const response = await apiClient.get<GetStreamsResponse>(
         "/api/stream/getStreamById",
         {
           params: { id },
@@ -230,7 +231,7 @@ class StreamService {
     organisationId?: string
   ): Promise<GetStreamMembersResponse> {
     try {
-      const response = await axios.get<GetStreamMembersResponse>(
+      const response = await apiClient.get<GetStreamMembersResponse>(
         "/api/stream/getStreamMembers",
         {
           params: { streamId, orgId: organisationId },
@@ -258,7 +259,7 @@ class StreamService {
     organisationId?: string
   ): Promise<GetStreamsResponse> {
     try {
-      const response = await axios.get<GetStreamsResponse>(
+      const response = await apiClient.get<GetStreamsResponse>(
         "/api/stream/getSpecificEmployeeStreams",
         {
           params: { streamId, orgId: organisationId },
@@ -289,7 +290,7 @@ class StreamService {
     type?: "department" | "project"
   ): Promise<GetStreamsResponse> {
     try {
-      const response = await axios.get<GetStreamsResponse>(
+      const response = await apiClient.get<GetStreamsResponse>(
         "/api/stream/getStreamsByEmpId",
         {
           params: { empId, orgId: organisationId, type },
@@ -316,7 +317,7 @@ class StreamService {
    */
   async updateStream(payload: UpdateStreamPayload): Promise<StreamResponse> {
     try {
-      const response = await axios.post<StreamResponse>(
+      const response = await apiClient.post<StreamResponse>(
         "/api/stream/updateStream",
         payload,
         {

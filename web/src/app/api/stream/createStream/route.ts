@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { StreamModel } from "@/models/stream.model";
 import { OrganizationModel } from "@/models/organization.model";
 import UserModel from "@/models/auth.model";
-import { verifyToken } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
+import { getUserOrganizationIds, userHasOrgAccess } from "@/lib/server-auth";
 
 export interface CreateStreamRequestBody {
   name?: string;
@@ -27,6 +27,9 @@ export interface CreateStreamRequestBody {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const body: CreateStreamRequestBody = await req.json();
@@ -43,32 +46,54 @@ export async function POST(req: Request) {
       );
     }
 
+    // Verify organization access
+    const targetOrgId = body.organisationId?.trim() || "";
+    const parentStreamIdInput = body.parentStreamId?.trim() || "";
+
+    if (targetOrgId) {
+      const hasAccess = await userHasOrgAccess(auth.user.id, targetOrgId);
+      if (!hasAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this organization.",
+          },
+          { status: 403 }
+        );
+      }
+    } else if (parentStreamIdInput) {
+      const parentDoc = mongoose.Types.ObjectId.isValid(parentStreamIdInput)
+        ? await StreamModel.findById(parentStreamIdInput).select("organisationId").lean()
+        : await StreamModel.findOne({ _id: parentStreamIdInput }).select("organisationId").lean();
+      const parentOrgId = parentDoc?.organisationId
+        ? String(parentDoc.organisationId)
+        : "";
+      if (!parentOrgId || !(await userHasOrgAccess(auth.user.id, parentOrgId))) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this organization.",
+          },
+          { status: 403 }
+        );
+      }
+    } else {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Organization ID is required.",
+        },
+        { status: 400 }
+      );
+    }
+
     // 2. Validate stream type
     const validTypes = ["department", "project", "empTracker"] as const;
     const streamType =
       body.type && validTypes.includes(body.type) ? body.type : "department";
 
-    // 3. Resolve creator information
-    let creatorId = body.creatorId?.trim() || "";
-
-    if (!creatorId) {
-      try {
-        const cookieStore = await cookies();
-        const token = cookieStore.get("token")?.value;
-        if (token) {
-          const { payload } = await verifyToken(token);
-          if (
-            payload?.id &&
-            typeof payload.id === "string" &&
-            payload.id !== "[object Object]"
-          ) {
-            creatorId = payload.id;
-          }
-        }
-      } catch {
-        // Token verification failed or not provided; continue with resolved creator
-      }
-    }
+    // 3. Resolve creator strictly from authenticated user
+    const creatorId = auth.user.id;
 
     const creator = creatorId ? [{ userId: creatorId }] : [];
 
@@ -213,6 +238,9 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -223,7 +251,21 @@ export async function GET(req: Request) {
     const query: Record<string, unknown> = {};
 
     if (orgId && orgId !== "undefined" && orgId !== "null") {
+      const hasAccess = await userHasOrgAccess(auth.user.id, orgId);
+      if (!hasAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this organization.",
+            streams: [],
+          },
+          { status: 403 }
+        );
+      }
       query.organisationId = orgId;
+    } else {
+      const callerOrgIds = await getUserOrganizationIds(auth.user.id);
+      query.organisationId = { $in: callerOrgIds };
     }
 
     if (type && type !== "undefined" && type !== "null") {

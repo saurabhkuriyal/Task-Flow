@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { StreamModel } from "@/models/stream.model";
 import UserModel from "@/models/auth.model";
+import { requireAuth } from "@/lib/auth";
+import { userHasOrgAccess } from "@/lib/server-auth";
 
 function extractId(val: unknown): string {
   if (!val) return "";
@@ -14,6 +16,9 @@ function extractId(val: unknown): string {
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -36,6 +41,20 @@ export async function GET(req: Request) {
         },
         { status: 400 }
       );
+    }
+
+    if (orgId && orgId !== "undefined" && orgId !== "null") {
+      const hasOrgAccess = await userHasOrgAccess(auth.user.id, orgId);
+      if (!hasOrgAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this organization.",
+            members: [],
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const filter: Record<string, unknown> = mongoose.Types.ObjectId.isValid(streamId)
@@ -61,6 +80,21 @@ export async function GET(req: Request) {
         },
         { status: 404 }
       );
+    }
+
+    const streamOrgId = stream.organisationId ? String(stream.organisationId) : "";
+    if (streamOrgId) {
+      const hasStreamOrgAccess = await userHasOrgAccess(auth.user.id, streamOrgId);
+      if (!hasStreamOrgAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this stream.",
+            members: [],
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const rawStream = stream as unknown as Record<string, unknown>;

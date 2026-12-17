@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { StreamModel } from "@/models/stream.model";
 import UserModel from "@/models/auth.model";
+import { requireAuth } from "@/lib/auth";
+import { getUserOrganizationIds, userHasOrgAccess } from "@/lib/server-auth";
 
 function extractId(val: unknown): string {
   if (!val) return "";
@@ -14,6 +16,9 @@ function extractId(val: unknown): string {
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -34,13 +39,20 @@ export async function GET(req: Request) {
       );
     }
 
-    // 1. Find stream by ID (or fallback by name)
+    // 1. Find stream by ID (or fallback by name within caller's organizations)
     let stream = mongoose.Types.ObjectId.isValid(streamId)
       ? await StreamModel.findById(streamId).lean()
       : await StreamModel.findOne({ _id: streamId }).lean();
 
     if (!stream) {
-      stream = await StreamModel.findOne({ name: streamId }).lean();
+      const callerOrgIds = await getUserOrganizationIds(auth.user.id);
+      const validObjIds = callerOrgIds
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+      stream = await StreamModel.findOne({
+        name: streamId,
+        organisationId: { $in: [...callerOrgIds, ...validObjIds] },
+      }).lean();
     }
 
     if (!stream) {
@@ -53,6 +65,22 @@ export async function GET(req: Request) {
         },
         { status: 404 }
       );
+    }
+
+    const streamOrgId = stream.organisationId ? String(stream.organisationId) : "";
+    if (streamOrgId) {
+      const hasAccess = await userHasOrgAccess(auth.user.id, streamOrgId);
+      if (!hasAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this stream.",
+            stream: null,
+            streams: [],
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // 2. Resolve referenced user names dynamically

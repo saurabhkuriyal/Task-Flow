@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { OrganizationModel } from "@/models/organization.model";
+import { requireOrgAccess } from "@/lib/server-auth";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ orgId: string }> }
 ) {
   try {
-    await dbConnect();
     const { orgId } = await params;
 
     if (!orgId) {
@@ -17,6 +17,11 @@ export async function GET(
         { status: 400 }
       );
     }
+
+    const access = await requireOrgAccess(req, orgId);
+    if (access.errorResponse) return access.errorResponse;
+
+    await dbConnect();
 
     let org = null;
     if (mongoose.Types.ObjectId.isValid(orgId)) {

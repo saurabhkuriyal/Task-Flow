@@ -3,9 +3,14 @@ import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { TaskModel } from "@/models/tasks.model";
 import UserModel from "@/models/auth.model";
+import { requireAuth } from "@/lib/auth";
+import { userHasOrgAccess } from "@/lib/server-auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const body = await req.json();
@@ -46,7 +51,22 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+    const hasOrgAccess = await userHasOrgAccess(auth.user.id, orgId);
+    if (!hasOrgAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have access to this organization.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const resolvedAssignerId = mongoose.Types.ObjectId.isValid(auth.user.id)
+      ? auth.user.id
+      : userId;
+
+    if (!resolvedAssignerId || !mongoose.Types.ObjectId.isValid(resolvedAssignerId)) {
       return NextResponse.json(
         {
           success: false,
@@ -76,7 +96,7 @@ export async function POST(req: Request) {
       taskname: taskname.trim(),
       orgId: new mongoose.Types.ObjectId(orgId),
       streamId: streamObjectId,
-      userId: new mongoose.Types.ObjectId(userId),
+      userId: new mongoose.Types.ObjectId(resolvedAssignerId),
       status: status || "todo",
       priority: priority || "medium",
       impact: impact || "medium",

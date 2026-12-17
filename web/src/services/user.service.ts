@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import { AxiosError } from "axios";
+import { apiClient } from "@/lib/api-client";
 import { API_ENDPOINTS } from "@/constants/api";
 import type { User } from "@/types/auth";
 
@@ -20,7 +21,7 @@ class UserService {
         ? `${API_ENDPOINTS.USER.GET_USER}?orgId=${encodeURIComponent(orgId)}`
         : API_ENDPOINTS.USER.GET_USER;
 
-      const response = await axios.get<GetUsersResponse>(url, {
+      const response = await apiClient.get<GetUsersResponse>(url, {
         headers: {
           "Content-Type": "application/json",
         },
@@ -44,7 +45,7 @@ class UserService {
     try {
       const url = `${API_ENDPOINTS.USER.GET_USER}?userId=${encodeURIComponent(userId)}`;
 
-      const response = await axios.get<GetUsersResponse>(url, {
+      const response = await apiClient.get<GetUsersResponse>(url, {
         headers: {
           "Content-Type": "application/json",
         },

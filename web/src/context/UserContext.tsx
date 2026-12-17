@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
+import { useRouter } from "next/navigation";
 
 // ==========================================
 // 1. User State Type Definitions
@@ -65,6 +72,19 @@ const UserContext = createContext<UserContextType | undefined>(undefined);
 // 3. User Provider Component
 // ==========================================
 export function UserProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      router.replace("/auth/signin");
+    };
+
+    window.addEventListener("auth-session-expired", handleSessionExpired);
+    return () => {
+      window.removeEventListener("auth-session-expired", handleSessionExpired);
+    };
+  }, [router]);
+
   // useSyncExternalStore guarantees server HTML matches initial client hydration snapshot
   const rawUser = useSyncExternalStore(
     subscribeUserStorage,

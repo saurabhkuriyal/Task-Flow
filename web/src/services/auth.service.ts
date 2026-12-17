@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import { AxiosError } from "axios";
+import { apiClient } from "@/lib/api-client";
 import { API_ENDPOINTS } from "@/constants/api";
 import type {
   SignupPayload,
@@ -13,7 +14,7 @@ class AuthService {
    */
   async signup(payload: SignupPayload): Promise<SignupResponse> {
     try {
-      const response = await axios.post<SignupResponse>(
+      const response = await apiClient.post<SignupResponse>(
         API_ENDPOINTS.AUTH.SIGNUP,
         payload,
         {
@@ -41,7 +42,7 @@ class AuthService {
    */
   async signin(payload: SigninPayload): Promise<SigninResponse> {
     try {
-      const response = await axios.post<SigninResponse>(
+      const response = await apiClient.post<SigninResponse>(
         API_ENDPOINTS.AUTH.SIGNIN,
         payload,
         {
@@ -64,6 +65,27 @@ class AuthService {
 
       console.log("signin error", error);
       throw new Error("An unexpected error occurred during sign in.");
+    }
+  }
+
+  async signout(): Promise<{ success: boolean; message?: string }> {
+    try {
+      const response = await apiClient.post<{
+        success: boolean;
+        message?: string;
+      }>(API_ENDPOINTS.AUTH.SIGNOUT);
+      return response.data;
+    } catch (error) {
+      if (error instanceof AxiosError && error.response) {
+        return {
+          success: false,
+          message: error.response.data?.message || "Failed to sign out.",
+        };
+      }
+      return {
+        success: false,
+        message: "Failed to sign out.",
+      };
     }
   }
 }

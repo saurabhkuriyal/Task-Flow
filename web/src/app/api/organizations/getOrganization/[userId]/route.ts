@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { OrganizationModel } from "@/models/organization.model";
+import { requireAuth } from "@/lib/auth";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
     const { userId } = await params;
 
@@ -19,6 +23,17 @@ export async function GET(
           organizations: [],
         },
         { status: 400 }
+      );
+    }
+
+    if (userId !== auth.user.id) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You can only view your own organizations.",
+          organizations: [],
+        },
+        { status: 403 }
       );
     }
 

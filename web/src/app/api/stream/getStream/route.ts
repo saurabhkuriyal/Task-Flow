@@ -3,9 +3,14 @@ import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { StreamModel } from "@/models/stream.model";
 import { OrganizationModel } from "@/models/organization.model";
+import { requireAuth } from "@/lib/auth";
+import { userHasOrgAccess } from "@/lib/server-auth";
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -25,6 +30,18 @@ export async function GET(req: Request) {
           streams: [],
         },
         { status: 400 }
+      );
+    }
+
+    const hasAccess = await userHasOrgAccess(auth.user.id, orgId);
+    if (!hasAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have access to this organization.",
+          streams: [],
+        },
+        { status: 403 }
       );
     }
 

@@ -4,6 +4,8 @@ import dbConnect from "@/utils/db";
 import { TaskModel } from "@/models/tasks.model";
 import UserModel from "@/models/auth.model";
 import StreamModel from "@/models/stream.model";
+import { requireAuth } from "@/lib/auth";
+import { getUserOrganizationIds, userHasOrgAccess } from "@/lib/server-auth";
 
 function extractId(val: unknown): string {
   if (!val) return "";
@@ -15,6 +17,9 @@ function extractId(val: unknown): string {
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -68,6 +73,20 @@ export async function GET(req: Request) {
     };
 
     if (orgId && orgId !== "undefined" && orgId !== "null") {
+      const hasOrgAccess = await userHasOrgAccess(auth.user.id, orgId);
+      if (!hasOrgAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this organization.",
+            tasks: [],
+            categorizedByStream: [],
+            categorizedByAssigner: [],
+          },
+          { status: 403 }
+        );
+      }
+
       if (mongoose.Types.ObjectId.isValid(orgId)) {
         filter.orgId = {
           $in: [new mongoose.Types.ObjectId(orgId), String(orgId)],
@@ -75,6 +94,31 @@ export async function GET(req: Request) {
       } else {
         filter.orgId = String(orgId);
       }
+    } else if (userId !== auth.user.id) {
+      const [callerOrgs, targetOrgs] = await Promise.all([
+        getUserOrganizationIds(auth.user.id),
+        getUserOrganizationIds(userId),
+      ]);
+      const targetSet = new Set(targetOrgs);
+      const sharedOrgIds = callerOrgs.filter((id) => targetSet.has(id));
+
+      if (sharedOrgIds.length === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this user's tasks.",
+            tasks: [],
+            categorizedByStream: [],
+            categorizedByAssigner: [],
+          },
+          { status: 403 }
+        );
+      }
+
+      const validSharedObjIds = sharedOrgIds
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+      filter.orgId = { $in: [...sharedOrgIds, ...validSharedObjIds] };
     }
 
     const rawTasks = await TaskModel.find(filter)

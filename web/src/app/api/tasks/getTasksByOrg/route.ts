@@ -5,6 +5,8 @@ import { TaskModel } from "@/models/tasks.model";
 import { OrganizationModel } from "@/models/organization.model";
 import StreamModel from "@/models/stream.model";
 import UserModel from "@/models/auth.model";
+import { requireAuth } from "@/lib/auth";
+import { userHasOrgAccess } from "@/lib/server-auth";
 
 function extractId(val: unknown): string {
   if (!val) return "";
@@ -16,6 +18,9 @@ function extractId(val: unknown): string {
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.errorResponse) return auth.errorResponse;
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -39,6 +44,21 @@ export async function GET(req: Request) {
           tasks: [],
         },
         { status: 400 }
+      );
+    }
+
+    const hasAccess = await userHasOrgAccess(auth.user.id, orgId);
+    if (!hasAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have access to this organization.",
+          count: 0,
+          directTasksCount: 0,
+          streamTasksCount: 0,
+          tasks: [],
+        },
+        { status: 403 }
       );
     }
 

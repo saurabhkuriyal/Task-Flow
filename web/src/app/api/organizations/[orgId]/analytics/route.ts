@@ -5,6 +5,7 @@ import { OrganizationModel } from "@/models/organization.model";
 import { StreamModel } from "@/models/stream.model";
 import { TaskModel } from "@/models/tasks.model";
 import UserModel from "@/models/auth.model";
+import { requireOrgAccess } from "@/lib/server-auth";
 
 function extractId(val: unknown): string {
   if (!val) return "";
@@ -22,11 +23,10 @@ function getDateKey(d: Date): string {
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ orgId: string }> }
 ) {
   try {
-    await dbConnect();
     const { orgId } = await params;
 
     if (!orgId || orgId === "undefined" || orgId === "null") {
@@ -35,6 +35,11 @@ export async function GET(
         { status: 400 }
       );
     }
+
+    const access = await requireOrgAccess(req, orgId);
+    if (access.errorResponse) return access.errorResponse;
+
+    await dbConnect();
 
     const orgDoc = mongoose.Types.ObjectId.isValid(orgId)
       ? await OrganizationModel.findById(orgId).lean()

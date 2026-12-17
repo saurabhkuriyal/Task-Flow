@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import dbConnect from "@/utils/db";
 import { TaskModel } from "@/models/tasks.model";
+import { requireTaskAccess } from "@/lib/server-auth";
 
 /**
  * Handles starting a new time log session on a task.
@@ -187,14 +188,23 @@ export async function getTimeLogsHandler(taskId: string) {
  */
 export async function POST(req: Request) {
   try {
-    await dbConnect();
     const body = await req.json();
+    const access = await requireTaskAccess(req, String(body?.taskId || ""));
+    if (access.errorResponse) return access.errorResponse;
+
+    await dbConnect();
 
     if (body.action === "stop") {
-      return await stopTimeLogHandler(body);
+      return await stopTimeLogHandler({
+        ...body,
+        userId: access.user.id || body.userId,
+      });
     }
 
-    return await startTimeLogHandler(body);
+    return await startTimeLogHandler({
+      ...body,
+      userId: access.user.id || body.userId,
+    });
   } catch (error) {
     console.error("Time log API error:", error);
     return NextResponse.json(
@@ -212,9 +222,15 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    await dbConnect();
     const body = await req.json();
-    return await stopTimeLogHandler(body);
+    const access = await requireTaskAccess(req, String(body?.taskId || ""));
+    if (access.errorResponse) return access.errorResponse;
+
+    await dbConnect();
+    return await stopTimeLogHandler({
+      ...body,
+      userId: access.user.id || body.userId,
+    });
   } catch (error) {
     console.error("Time log PUT API error:", error);
     return NextResponse.json(
@@ -232,18 +248,14 @@ export async function PUT(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    await dbConnect();
     const { searchParams } = new URL(req.url);
     const taskId = searchParams.get("taskId") || searchParams.get("id");
 
-    if (!taskId) {
-      return NextResponse.json(
-        { success: false, message: "Task ID is required." },
-        { status: 400 }
-      );
-    }
+    const access = await requireTaskAccess(req, String(taskId || ""));
+    if (access.errorResponse) return access.errorResponse;
 
-    return await getTimeLogsHandler(taskId);
+    await dbConnect();
+    return await getTimeLogsHandler(String(taskId));
   } catch (error) {
     console.error("Get time logs API error:", error);
     return NextResponse.json(

@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import { AxiosError } from "axios";
+import { apiClient } from "@/lib/api-client";
 import type { TaskStatus, TaskPriority, TaskImpact, ITimeLog } from "@/models/tasks.model";
 
 /**
@@ -156,7 +157,7 @@ class TaskService {
    */
   async createTask(payload: CreateTaskPayload): Promise<TaskResponse> {
     try {
-      const response = await axios.post<TaskResponse>(
+      const response = await apiClient.post<TaskResponse>(
         "/api/tasks/createTask",
         payload,
         {
@@ -185,7 +186,7 @@ class TaskService {
     payload: UpdateTaskPayload
   ): Promise<TaskResponse> {
     try {
-      const response = await axios.patch<TaskResponse>(
+      const response = await apiClient.patch<TaskResponse>(
         "/api/tasks/updateTask",
         { taskId, ...payload },
         {
@@ -221,7 +222,7 @@ class TaskService {
     tasks?: TaskItem[];
   }> {
     try {
-      const response = await axios.post(
+      const response = await apiClient.post(
         "/api/tasks/autoCreateRecurring",
         payload,
         {
@@ -251,7 +252,7 @@ class TaskService {
    */
   async deleteTask(taskId: string): Promise<TaskResponse> {
     try {
-      const response = await axios.delete<TaskResponse>(
+      const response = await apiClient.delete<TaskResponse>(
         "/api/tasks/deleteTask",
         {
           data: { taskId },
@@ -274,7 +275,7 @@ class TaskService {
    */
   async startTimer(payload: StartTimerPayload): Promise<TaskResponse> {
     try {
-      const response = await axios.post<TaskResponse>(
+      const response = await apiClient.post<TaskResponse>(
         "/api/tasks/timer/start",
         payload,
         {
@@ -300,7 +301,7 @@ class TaskService {
    */
   async stopTimer(payload: StopTimerPayload): Promise<TaskResponse> {
     try {
-      const response = await axios.post<TaskResponse>(
+      const response = await apiClient.post<TaskResponse>(
         "/api/tasks/timer/stop",
         payload,
         {
@@ -326,7 +327,7 @@ class TaskService {
    */
   async getTimeLogs(taskId: string): Promise<TimeLogsResponse> {
     try {
-      const response = await axios.get<TimeLogsResponse>(
+      const response = await apiClient.get<TimeLogsResponse>(
         "/api/tasks/timer/logs",
         {
           params: { taskId },
@@ -352,7 +353,7 @@ class TaskService {
     filters?: { status?: string; priority?: string; directOnly?: boolean }
   ): Promise<GetTasksByOrgResponse> {
     try {
-      const response = await axios.get<GetTasksByOrgResponse>(
+      const response = await apiClient.get<GetTasksByOrgResponse>(
         "/api/tasks/getTasksByOrg",
         {
           params: {
@@ -385,7 +386,7 @@ class TaskService {
     orgId?: string
   ): Promise<GetTasksResponse> {
     try {
-      const response = await axios.get<GetTasksResponse>(
+      const response = await apiClient.get<GetTasksResponse>(
         "/api/tasks/getTasksByStream",
         {
           params: { streamId, orgId },
@@ -411,7 +412,7 @@ class TaskService {
     orgId?: string
   ): Promise<GetTasksByUserResponse> {
     try {
-      const response = await axios.get<GetTasksByUserResponse>(
+      const response = await apiClient.get<GetTasksByUserResponse>(
         "/api/tasks/getTasksByUserId",
         {
           params: { userId, orgId },
