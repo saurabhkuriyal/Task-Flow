@@ -2,7 +2,7 @@ export function GET() {
   const base = process.env.APP_URL!;
   return Response.json({
     issuer: base,
-    authorization_endpoint: `${base}/oauth/authorize`,
+    authorization_endpoint: `${base}/auth/oauth/authorize`,
     token_endpoint: `${base}/api/oauth/token`,
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code'],
