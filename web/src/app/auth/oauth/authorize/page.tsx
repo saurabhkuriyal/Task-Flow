@@ -7,7 +7,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const p = await searchParams;
   if (p.client_id !== process.env.CHATGPT_CLIENT_ID ||
       p.redirect_uri !== process.env.CHATGPT_REDIRECT_URI ||
-      p.resource !== process.env.MCP_RESOURCE ||
+      //p.resource !== process.env.MCP_RESOURCE ||
       !p.code_challenge || p.code_challenge_method !== 'S256')
     return <p>Invalid OAuth request</p>;
 
