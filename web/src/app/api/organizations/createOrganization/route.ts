@@ -163,12 +163,12 @@ export async function POST(req: Request) {
         organization: newOrganization,
         user: updatedUser
           ? {
-              id: updatedUser._id.toString(),
-              name: updatedUser.name,
-              email: updatedUser.email,
-              createdOrganisations: updatedUser.createdOrganisations,
-              organisations: updatedUser.organisations,
-            }
+            id: updatedUser._id.toString(),
+            name: updatedUser.name,
+            email: updatedUser.email,
+            createdOrganisations: updatedUser.createdOrganisations,
+            organisations: updatedUser.organisations,
+          }
           : undefined,
       },
       { status: 201 }
