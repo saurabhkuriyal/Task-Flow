@@ -1,9 +1,26 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { verifyToken } from "@/lib/auth";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     const token = request.cookies.get("token")?.value;
     const { pathname } = request.nextUrl;
+
+    if (pathname.startsWith("/api/")) {
+        if (token) {
+            try {
+                await verifyToken(token);
+                return NextResponse.next();
+            } catch {
+                // Invalid and expired tokens require the user to sign in again.
+            }
+        }
+
+        return NextResponse.json(
+            { success: false, message: "A valid session is required." },
+            { status: 401 },
+        );
+    }
 
     // 1. Define pages accessible by anyone without signing in
     const isHomePage = pathname === "/";
@@ -23,9 +40,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
 }
 
-// Match all routes EXCEPT static assets, images, favicon, and API routes
+// Match browser pages and the APIs called by the signed-in web app.
 export const config = {
     matcher: [
+        "/api/organizations/:path*",
+        "/api/stream/:path*",
+        "/api/tasks/:path*",
+        "/api/task/:path*",
+        "/api/user/:path*",
         "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
     ],
 };

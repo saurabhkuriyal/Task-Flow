@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import { AxiosError } from "axios";
+import { sessionApi } from "./session-api";
 import { API_ENDPOINTS } from "@/constants/api";
 import type {
   CreateOrganizationPayload,
@@ -88,14 +89,13 @@ class OrganizationService {
     payload: CreateOrganizationPayload
   ): Promise<CreateOrganizationResponse> {
     try {
-      const response = await axios.post<CreateOrganizationResponse>(
+      const response = await sessionApi.post<CreateOrganizationResponse>(
         API_ENDPOINTS.ORGANIZATIONS.CREATE,
         payload,
         {
           headers: {
             "Content-Type": "application/json",
           },
-          withCredentials: true,
         }
       );
 
@@ -121,14 +121,11 @@ class OrganizationService {
         return [];
       }
 
-      const response = await axios.get<{
+      const response = await sessionApi.get<{
         success: boolean;
         organizations: OrganizationDocumentData[];
       } | OrganizationDocumentData[]>(
-        `${API_ENDPOINTS.ORGANIZATIONS.GET_ORGANIZATION}/${userId}`,
-        {
-          withCredentials: true,
-        }
+        `${API_ENDPOINTS.ORGANIZATIONS.GET_ORGANIZATION}/${userId}`
       );
 
       if (Array.isArray(response.data)) {
@@ -155,11 +152,8 @@ class OrganizationService {
         return null;
       }
 
-      const response = await axios.get<GetOrganizationByIdResponse>(
-        `${API_ENDPOINTS.ORGANIZATIONS.BASE}/${encodeURIComponent(orgId)}`,
-        {
-          withCredentials: true,
-        }
+      const response = await sessionApi.get<GetOrganizationByIdResponse>(
+        `${API_ENDPOINTS.ORGANIZATIONS.BASE}/${encodeURIComponent(orgId)}`
       );
 
       if (response.data?.success && response.data.organization) {
@@ -185,11 +179,8 @@ class OrganizationService {
     orgId: string
   ): Promise<OrganizationAnalyticsResponse> {
     try {
-      const response = await axios.get<OrganizationAnalyticsResponse>(
-        `${API_ENDPOINTS.ORGANIZATIONS.BASE}/${encodeURIComponent(orgId)}/analytics`,
-        {
-          withCredentials: true,
-        }
+      const response = await sessionApi.get<OrganizationAnalyticsResponse>(
+        `${API_ENDPOINTS.ORGANIZATIONS.BASE}/${encodeURIComponent(orgId)}/analytics`
       );
 
       return response.data;

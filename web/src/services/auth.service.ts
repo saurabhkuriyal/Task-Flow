@@ -1,11 +1,11 @@
-import axios, { AxiosError } from "axios";
 import { API_ENDPOINTS } from "@/constants/api";
 import type {
-  SignupPayload,
-  SignupResponse,
   SigninPayload,
   SigninResponse,
+  SignupPayload,
+  SignupResponse,
 } from "@/types/auth";
+import axios, { AxiosError } from "axios";
 
 class AuthService {
   /**
@@ -15,7 +15,7 @@ class AuthService {
     try {
       const response = await axios.post<SignupResponse>(
         API_ENDPOINTS.AUTH.SIGNUP,
-        payload,
+        payload, 
         {
           headers: {
             "Content-Type": "application/json",

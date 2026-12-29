@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import { AxiosError } from "axios";
+import { sessionApi } from "./session-api";
 import type { ITimeLog } from "@/models/tasks.model";
 
 export interface StartTimeLogPayload {
@@ -41,7 +42,7 @@ class TimelogService {
    */
   async startTimeLog(payload: StartTimeLogPayload): Promise<TimeLogResponse> {
     try {
-      const response = await axios.post<TimeLogResponse>(
+      const response = await sessionApi.post<TimeLogResponse>(
         "/api/tasks/timelog",
         payload,
         {
@@ -63,7 +64,7 @@ class TimelogService {
    */
   async stopTimeLog(payload: StopTimeLogPayload): Promise<TimeLogResponse> {
     try {
-      const response = await axios.put<TimeLogResponse>(
+      const response = await sessionApi.put<TimeLogResponse>(
         "/api/tasks/timelog",
         payload,
         {
@@ -85,7 +86,7 @@ class TimelogService {
    */
   async getTimeLogs(taskId: string): Promise<GetTimeLogsResponse> {
     try {
-      const response = await axios.get<GetTimeLogsResponse>(
+      const response = await sessionApi.get<GetTimeLogsResponse>(
         "/api/tasks/timelog",
         {
           params: { taskId },
