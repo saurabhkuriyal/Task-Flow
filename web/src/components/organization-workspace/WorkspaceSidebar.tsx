@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useSearchParams, usePathname } from "next/navigation";
 import {
   Home,
   Users,
@@ -15,7 +15,7 @@ import {
   ChevronRight,
   X,
 } from "lucide-react";
-import { useUser } from "@/context/UserContext";
+import { useSignout } from "@/hooks/auth/useSignout";
 import { cn } from "@/lib/utils";
 
 export type SidebarNavId =
@@ -60,10 +60,9 @@ export function WorkspaceSidebar({
   activeItem,
   onSelectItem,
 }: WorkspaceSidebarProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { clearUser } = useUser();
+  const { signout, isSigningOut, signoutError } = useSignout();
 
   const currentTab = (searchParams?.get("tab") as SidebarNavId) || activeItem;
 
@@ -76,16 +75,6 @@ export function WorkspaceSidebar({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isMobileOpen, onCloseMobile]);
-
-  const handleLogout = () => {
-    onCloseMobile?.();
-    clearUser();
-    if (typeof document !== "undefined") {
-      document.cookie =
-        "token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:01 GMT";
-    }
-    router.push("/auth/signin");
-  };
 
   const renderNavAndFooter = (collapsed: boolean, isMobileDrawer: boolean) => (
     <>
@@ -197,9 +186,10 @@ export function WorkspaceSidebar({
       <div className="border-t border-border/60 p-3">
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={signout}
+          disabled={isSigningOut}
           className={cn(
-            "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer",
+            "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
             collapsed && "justify-center px-0"
           )}
           title={collapsed ? "Logout" : undefined}
@@ -207,6 +197,9 @@ export function WorkspaceSidebar({
           <LogOut className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-destructive transition-colors" />
           {!collapsed && <span>Logout</span>}
         </button>
+        {signoutError && (
+          <p role="alert" className="mt-1 text-xs text-destructive">{signoutError}</p>
+        )}
       </div>
     </>
   );

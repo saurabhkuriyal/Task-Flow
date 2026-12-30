@@ -19,6 +19,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useUser } from "@/context/UserContext";
+import { useSignout } from "@/hooks/auth/useSignout";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
@@ -45,7 +46,8 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function Navbar() {
-  const { userName, isAuthenticated, clearUser } = useUser();
+  const { userName, isAuthenticated } = useUser();
+  const { signout, isSigningOut, signoutError } = useSignout();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
   const pathname = usePathname();
@@ -184,7 +186,8 @@ export function Navbar() {
               </Link>
               <button
                 type="button"
-                onClick={clearUser}
+                onClick={signout}
+                disabled={isSigningOut}
                 className={cn(
                   buttonVariants({ variant: "ghost", size: "sm" }),
                   "text-xs text-muted-foreground hover:text-foreground cursor-pointer"
@@ -192,6 +195,9 @@ export function Navbar() {
               >
                 Sign Out
               </button>
+              {signoutError && (
+                <p role="alert" className="text-xs text-destructive">{signoutError}</p>
+              )}
             </>
           ) : (
             <>
@@ -313,10 +319,8 @@ export function Navbar() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => {
-                    clearUser();
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={signout}
+                  disabled={isSigningOut}
                   className={cn(
                     buttonVariants({ variant: "outline", size: "lg" }),
                     "w-full justify-center text-sm font-medium cursor-pointer"
@@ -324,6 +328,9 @@ export function Navbar() {
                 >
                   Sign Out
                 </button>
+                {signoutError && (
+                  <p role="alert" className="text-xs text-destructive">{signoutError}</p>
+                )}
               </>
             ) : (
               <>

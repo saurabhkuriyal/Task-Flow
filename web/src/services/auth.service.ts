@@ -6,6 +6,7 @@ import type {
   SignupResponse,
 } from "@/types/auth";
 import axios, { AxiosError } from "axios";
+import { sessionApi } from "./session-api";
 
 class AuthService {
   /**
@@ -65,6 +66,10 @@ class AuthService {
       console.log("signin error", error);
       throw new Error("An unexpected error occurred during sign in.");
     }
+  }
+
+  async signout(): Promise<void> {
+    await sessionApi.post(API_ENDPOINTS.AUTH.SIGNOUT);
   }
 }
 

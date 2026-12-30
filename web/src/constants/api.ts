@@ -2,6 +2,7 @@ export const API_ENDPOINTS = {
   AUTH: {
     SIGNIN: "/api/auth/signin",
     SIGNUP: "/api/auth/signup",
+    SIGNOUT: "/api/auth/signout",
   },
   ORGANIZATIONS: {
     BASE: "/api/organizations",

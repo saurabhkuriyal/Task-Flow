@@ -1,10 +1,9 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CheckCheck, Building2, LogOut, User as UserIcon, Menu } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+import { useSignout } from "@/hooks/auth/useSignout";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -17,21 +16,8 @@ export function WorkspaceNavbar({
   organizationName,
   onOpenMobileMenu,
 }: WorkspaceNavbarProps) {
-  const router = useRouter();
-  const { userName, clearUser } = useUser();
-
-  const handleLogout = () => {
-    // Clear user state from context & localStorage
-    clearUser();
-
-    // Expire auth cookie
-    if (typeof document !== "undefined") {
-      document.cookie = "token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:01 GMT";
-    }
-
-    // Redirect to signin
-    router.push("/auth/signin");
-  };
+  const { userName } = useUser();
+  const { signout, isSigningOut, signoutError } = useSignout();
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/90 backdrop-blur-md select-none">
@@ -100,7 +86,8 @@ export function WorkspaceNavbar({
           {/* Log Out Button */}
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={signout}
+            disabled={isSigningOut}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
               "gap-1.5 text-xs font-semibold text-muted-foreground hover:text-destructive hover:border-destructive/40 hover:bg-destructive/10 transition-colors cursor-pointer"
@@ -112,6 +99,11 @@ export function WorkspaceNavbar({
           </button>
         </div>
       </div>
+      {signoutError && (
+        <p role="alert" className="px-3 pb-2 text-right text-xs text-destructive">
+          {signoutError}
+        </p>
+      )}
     </header>
   );
 }
